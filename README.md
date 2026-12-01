@@ -1,20 +1,20 @@
-# TripFlow
+# TripTrack
 
 A native iPhone app for tracking trip spending with friends. The idea came from a New York trip, where it was hard to sort out a shared dinner bill and see how much each person should pay.
 
-![TripFlow Profile screen on iPhone 17](Screenshots/profile.png)
+![TripTrack Profile screen on iPhone 17](Screenshots/profile.png)
 
 [Split screen](Screenshots/split.png) · [Payment review](Screenshots/payment-review.png)
 
 ## Run and demo
 
-Open [TripFlow.xcodeproj](TripFlow.xcodeproj) in Xcode, choose the **TripFlow** scheme and an iPhone simulator, then press **⌘R**. The app targets iOS 18 or later and uses Swift, SwiftUI, Foundation and PhotosUI. It needs an internet connection to retrieve rates. No package setup or API key is required.
+Open [TripTrack.xcodeproj](TripTrack.xcodeproj) in Xcode, choose the **TripTrack** scheme and an iPhone simulator, then press **⌘R**. The app targets iOS 18 or later and uses Swift, SwiftUI, Foundation and PhotosUI. It needs an internet connection to retrieve rates. No package setup or API key is required.
 
 1. **Track → New trip.** Enter a trip name and your name, then choose **Create**. Dates and budget are optional. **All trips** switches back to the New York sample.
 2. **Track → Add bill.** Enter a name, payer and total for an equal split. For a dinner, choose **By item** to add each dish, select who shared it and enter tax and tip. **Attach digital receipt** accepts an optional photo or screenshot. Tap a saved bill to view its attachment.
 3. **Split → You owe → Thai Kitchen.** The review shows Sam and $38.70 before you choose how to pay. Expand **Check split details** to see $24.00 for Pad Thai, $6.00 for a third of the appetizer, $2.70 tax and $6.00 tip. The full bill in Track also previews an equal $43.00 share.
 4. **Split → Owed to you → Bagel breakfast.** Sam owes you $12.00. Review the share, open the system share sheet to prepare a repayment request, and use **Record received** once the money arrives. **Profile → Payment history** shows recorded payments in both directions. The New York sample comes with mock payments in both directions.
-5. **Profile → Friends / Payment methods.** Save a friend on this device and add them to the current trip. You can save their Zelle contact or PayPal.Me username for quicker handoff. The payment review defaults to Zelle. Copy the amount and saved contact, then use Zelle through your participating bank app. **Find your bank for Zelle** opens its bank directory. PayPal.Me opens a saved recipient’s page with the amount and currency in the link. Apple Cash opens Messages when selected. TripFlow updates its ledger after you record the completed payment.
+5. **Profile → Friends / Payment methods.** Save a friend on this device and add them to the current trip. You can save their Zelle contact or PayPal.Me username for quicker handoff. The payment review defaults to Zelle. Copy the amount and saved contact, then use Zelle through your participating bank app. **Find your bank for Zelle** opens its bank directory. PayPal.Me opens a saved recipient’s page with the amount and currency in the link. Apple Cash opens Messages when selected. TripTrack updates its ledger after you record the completed payment.
 6. **Track → Exchange rates.** Enter 100 EUR on the USD sample trip to see the converted amount, reference rate and date. In **Add bill**, choose EUR under Currency to use that service on a real bill. Track adds its USD value to the trip total. The original amount, rate and date are saved with the bill.
 
 ## Milestone 1
@@ -28,7 +28,7 @@ Open [TripFlow.xcodeproj](TripFlow.xcodeproj) in Xcode, choose the **TripFlow** 
 ## Milestone 2
 
 ```text
-TripFlow
+TripTrack
 ├── Track (home, Trip)
 │   ├── New trip / All trips (sheet, TripLibrary)
 │   ├── Bills (list, Expense)
@@ -75,7 +75,7 @@ Digital receipts are stored on the device. You enter the amounts and the split f
 
 ## API and development references
 
-- [Frankfurter v2](https://frankfurter.dev/) returns a reference rate and date for a currency pair. TripFlow does the conversion locally. A card or bank may apply a different rate.
+- [Frankfurter v2](https://frankfurter.dev/) returns a reference rate and date for a currency pair. TripTrack does the conversion locally. A card or bank may apply a different rate.
 - [Zelle](https://www.zelle.com/blog/how-do-i-access-zelle) transfers through participating banks and credit unions. [PayPal.Me](https://www.paypal.com/us/cshelp/article/paypalme-frequently-asked-questions-help432) documents sharing an amount and currency in a payment link.
 - [Apple Cash in Messages](https://support.apple.com/en-us/105013) explains how an eligible iPhone authorizes a USD transfer.
 - [SwiftUI Pro](https://github.com/twostraws/SwiftUI-Agent-Skill) by Paul Hudson is included under [.agents/skills/swiftui-pro](.agents/skills/swiftui-pro), pinned to revision f2920b63995263f57b3e198674e89a602efba6d2. Its state, navigation and accessibility guidance was applied in development.

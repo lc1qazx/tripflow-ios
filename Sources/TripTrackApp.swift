@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct TripFlowApp: App {
+struct TripTrackApp: App {
     var body: some Scene {
         WindowGroup {
             TripLibraryView()
