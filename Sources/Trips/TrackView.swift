@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TrackView: View {
     @Binding var trip: Trip
+    let profile: PaymentProfile
     let showTrips: () -> Void
     let newTrip: () -> Void
     let addBill: () -> Void
@@ -27,7 +28,7 @@ struct TrackView: View {
                 }
                 ForEach(trip.expenses.sorted { $0.date > $1.date }) { bill in
                     NavigationLink {
-                        ExpenseDetailView(trip: $trip, expenseID: bill.id)
+                        ExpenseDetailView(trip: $trip, expenseID: bill.id, profile: profile)
                     } label: {
                         ExpenseRow(expense: bill, payer: trip.name(for: bill.payerID))
                     }

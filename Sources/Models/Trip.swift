@@ -27,6 +27,17 @@ struct Trip: Codable, Identifiable, Equatable {
 
     var payments: [BillPayment] { recordedPayments ?? [] }
 
+    mutating func recordRepayment(_ due: BillDue) -> Bool {
+        guard let me = travelers.first?.id,
+              let expense = expenses.first(where: { $0.id == due.expense.id }),
+              expense == due.expense,
+              me == due.travelerID || me == expense.payerID,
+              let current = BillDue(trip: self, expense: expense, travelerID: due.travelerID),
+              current.remaining == due.remaining, current.remaining > 0 else { return false }
+        record(BillPayment(expenseID: expense.id, from: due.travelerID, to: expense.payerID, amount: current.remaining))
+        return true
+    }
+
     mutating func record(_ payment: BillPayment) {
         recordedPayments = payments + [payment]
     }

@@ -8,6 +8,8 @@ struct TripLibraryView: View {
         if let index = library.trips.firstIndex(where: { $0.id == library.selectedID }) {
             TripWorkspace(
                 trip: $library.trips[index],
+                profile: $library.profile,
+                trips: library.trips,
                 showTrips: { sheet = .allTrips },
                 newTrip: { sheet = .newTrip }
             )

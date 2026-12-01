@@ -25,4 +25,11 @@ enum Currency: String, CaseIterable, Codable, Identifiable, Sendable {
     func field(_ units: Int64) -> String {
         (Decimal(units) / scale).formatted(.number.grouping(.never))
     }
+
+    func paymentAmount(_ units: Int64) -> String {
+        (Decimal(units) / scale).formatted(
+            .number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never)
+                .precision(.fractionLength(decimals))
+        )
+    }
 }

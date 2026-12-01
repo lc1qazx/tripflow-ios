@@ -3,6 +3,7 @@ import SwiftUI
 struct ExpenseDetailView: View {
     @Binding var trip: Trip
     let expenseID: UUID
+    let profile: PaymentProfile
     @State private var editing: Expense?
     @State private var previewMethod: SplitMethod?
     @State private var travelerID: UUID?
@@ -74,8 +75,9 @@ struct ExpenseDetailView: View {
                             .font(.headline)
                             .sheet(isPresented: $reviewingPayment) {
                                 NavigationStack {
-                                    BillPaymentView(due: due, recipient: trip.name(for: expense.payerID)) {
-                                        record(due)
+                                    BillPaymentView(due: due, counterparty: trip.name(for: expense.payerID),
+                                                    contact: profile.friend(expense.payerID)?.contact, profile: profile) {
+                                        trip.recordRepayment(due)
                                     }
                                 }
                             }
@@ -147,12 +149,4 @@ struct ExpenseDetailView: View {
         }
     }
 
-    private func record(_ due: BillDue) -> Bool {
-        guard let latest = trip.expenses.first(where: { $0.id == due.expense.id }),
-              latest == due.expense,
-              let current = BillDue(trip: trip, expense: latest, travelerID: due.travelerID),
-              current.remaining == due.remaining, current.remaining > 0 else { return false }
-        trip.record(BillPayment(expenseID: latest.id, from: due.travelerID, to: latest.payerID, amount: current.remaining))
-        return true
-    }
 }

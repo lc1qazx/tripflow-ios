@@ -9,12 +9,18 @@ struct BillPayment: Codable, Identifiable, Equatable {
     var date = Date.now
 }
 
-struct BillDue {
+struct BillDue: Identifiable {
+    struct ID: Hashable {
+        let expense: UUID
+        let traveler: UUID
+    }
+
     let expense: Expense
     let travelerID: UUID
     let amount: Int64
     let recorded: Int64
 
+    var id: ID { ID(expense: expense.id, traveler: travelerID) }
     var remaining: Int64 { max(0, amount - recorded) }
 
     init?(trip: Trip, expense: Expense, travelerID: UUID) {

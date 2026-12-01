@@ -2,6 +2,8 @@ import SwiftUI
 
 struct TripWorkspace: View {
     @Binding var trip: Trip
+    @Binding var profile: PaymentProfile
+    let trips: [Trip]
     let showTrips: () -> Void
     let newTrip: () -> Void
     @State private var sheet: Sheet?
@@ -11,7 +13,7 @@ struct TripWorkspace: View {
             Tab("Track", systemImage: "wallet.bifold") {
                 NavigationStack {
                     TrackView(
-                        trip: $trip, showTrips: showTrips, newTrip: newTrip,
+                        trip: $trip, profile: profile, showTrips: showTrips, newTrip: newTrip,
                         addBill: { sheet = .bill }, showRates: { sheet = .rates },
                         showTravelers: { sheet = .settings }
                     )
@@ -19,7 +21,12 @@ struct TripWorkspace: View {
             }
             Tab("Split", systemImage: "divide.circle") {
                 NavigationStack {
-                    SplitView(trip: $trip)
+                    SplitView(trip: $trip, profile: profile)
+                }
+            }
+            Tab("Profile", systemImage: "person.crop.circle") {
+                NavigationStack {
+                    ProfileView(trip: $trip, profile: $profile, trips: trips)
                 }
             }
         }

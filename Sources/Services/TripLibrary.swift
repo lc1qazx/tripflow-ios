@@ -3,16 +3,33 @@ import Foundation
 struct TripLibrary: Codable, Equatable {
     var trips: [Trip]
     var selectedID: UUID
+    private var savedProfile: PaymentProfile?
+    private var addedDemoBills: Bool?
     private static let key = "TripFlow.library.v1"
+
+    var profile: PaymentProfile {
+        get { savedProfile ?? PaymentProfile() }
+        set { savedProfile = newValue }
+    }
 
     static func load() -> Self {
         if let data = UserDefaults.standard.data(forKey: key),
-           let library = try? JSONDecoder().decode(Self.self, from: data),
+           var library = try? JSONDecoder().decode(Self.self, from: data),
            library.trips.contains(where: { $0.id == library.selectedID }) {
+            if library.addedDemoBills != true {
+                if let index = library.trips.firstIndex(where: { trip in
+                    trip.expenses.contains { $0.isSampleReceipt == true && $0.title == "Thai Kitchen" }
+                }) {
+                    library.trips[index].addDemoBills()
+                }
+                library.addedDemoBills = true
+                library.save()
+            }
             return library
         }
-        let sample = Trip.demo
-        return Self(trips: [sample], selectedID: sample.id)
+        var sample = Trip.demo
+        sample.addDemoBills()
+        return Self(trips: [sample], selectedID: sample.id, addedDemoBills: true)
     }
 
     func save() {
@@ -23,6 +40,27 @@ struct TripLibrary: Codable, Equatable {
 }
 
 private extension Trip {
+    mutating func addDemoBills() {
+        guard currency == .usd,
+              let you = travelers.first,
+              let sam = travelers.first(where: { $0.name == "Sam" }),
+              let nina = travelers.first(where: { $0.name == "Nina" }) else { return }
+        let people = [you.id, sam.id, nina.id]
+        let date = min(end, .now)
+        func bill(_ title: String, amount: Int64, paidBy: UUID, category: ExpenseCategory) -> Expense {
+            Expense(title: title, date: date, category: category, payerID: paidBy,
+                    currency: .usd, baseCurrency: .usd, method: .equal,
+                    items: [BillItem(name: title, amount: amount, claimedBy: people)],
+                    participants: people, tax: 0, tip: 0)
+        }
+        let bagels = bill("Bagel breakfast", amount: 3600, paidBy: you.id, category: .food)
+        let subway = bill("Subway passes", amount: 3600, paidBy: nina.id, category: .transport)
+        let museum = bill("Museum tickets", amount: 8400, paidBy: sam.id, category: .activities)
+        expenses.append(contentsOf: [bagels, subway, museum])
+        record(BillPayment(expenseID: bagels.id, from: nina.id, to: you.id, amount: 1200, date: date))
+        record(BillPayment(expenseID: subway.id, from: you.id, to: nina.id, amount: 1200, date: date))
+    }
+
     static var demo: Trip {
         let you = Traveler(name: "You")
         let sam = Traveler(name: "Sam")

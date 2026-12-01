@@ -5,108 +5,178 @@ import UniformTypeIdentifiers
 struct BillPaymentView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var phone = ""
-    @State private var copied = false
-    @State private var showConfirmation = false
-    @State private var error = ""
-    @State private var showError = false
+    @State private var method: PaymentMethod
+    @State private var copied = ""
+    @State private var confirmRecord = false
+    @State private var error: String?
     let due: BillDue
-    let recipient: String
+    let counterparty: String
+    let incoming: Bool
+    let contact: PaymentContact
+    let profile: PaymentProfile
     let recordPayment: () -> Bool
+
+    init(due: BillDue, counterparty: String, incoming: Bool = false,
+         contact: PaymentContact?, profile: PaymentProfile, recordPayment: @escaping () -> Bool) {
+        self.due = due
+        self.counterparty = counterparty
+        self.incoming = incoming
+        self.contact = contact ?? PaymentContact()
+        self.profile = profile
+        self.recordPayment = recordPayment
+        _method = State(initialValue: profile.preferredMethod.supports(due.expense.baseCurrency)
+                        ? profile.preferredMethod : .other)
+    }
 
     private var currency: Currency { due.expense.baseCurrency }
     private var amount: String { currency.text(due.remaining) }
+    private var recordTitle: String { incoming ? "Record received" : "Record as paid" }
 
     var body: some View {
         Form {
-            Section("Check the payment") {
+            Section {
+                LabeledContent(incoming ? "From" : "To", value: counterparty)
                 LabeledContent("Bill", value: due.expense.title)
-                LabeledContent("Pay to", value: recipient)
-                LabeledContent("Amount to send", value: "\(amount) (\(currency.rawValue))")
-                    .font(.headline).monospacedDigit()
+                LabeledContent {
+                    Text(amount).font(.title2.bold()).monospacedDigit()
+                        .foregroundStyle(TripStyle.accent)
+                } label: {
+                    Text(incoming ? "To receive" : "To pay").font(.headline)
+                }
                 if due.recorded > 0 {
                     LabeledContent("Already recorded", value: currency.text(due.recorded))
                 }
+                if let share = SplitCalculator.shares(for: due.expense).first(where: { $0.id == due.travelerID }) {
+                    DisclosureGroup("Check split details") {
+                        BillCalculation(expense: due.expense, share: share, method: due.expense.method)
+                        if let quote = due.expense.quote {
+                            RateCaption(quote: quote)
+                        }
+                    }
+                }
             }
             Section {
-                Button(copied ? "Amount copied" : "Copy amount", systemImage: copied ? "checkmark" : "document.on.document") {
-                    UIPasteboard.general.setItems(
-                        [[UTType.utf8PlainText.identifier: copyableAmount]],
-                        options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(300)]
-                    )
-                    copied = true
+                Picker("Method", selection: $method) {
+                    ForEach(PaymentMethod.allCases.filter { $0.supports(currency) }) { Text($0.rawValue).tag($0) }
                 }
-                if currency == .usd {
-                    TextField("Friend’s phone (optional)", text: $phone)
-                        .keyboardType(.phonePad)
-                    Button("Open Messages for Apple Cash", systemImage: "message", action: openMessages)
-                        .disabled(!phoneIsValid)
-                }
-            } header: {
-                Text("Payment method")
-            } footer: {
-                if currency == .usd {
-                    Text("In Messages, verify the friend, tap + and Apple Cash, enter the amount, then confirm. Apple Cash requires an eligible iPhone in the U.S.")
+                if incoming {
+                    ShareLink(item: request, subject: Text(due.expense.title)) {
+                        Label("Share repayment request", systemImage: "square.and.arrow.up")
+                    }
                 } else {
-                    Text("This share is in \(currency.rawValue). Use a payment method that supports this currency.")
-                }
-            }
-            Section {
-                Button("Record completed payment", systemImage: "checkmark.circle") {
-                    showConfirmation = true
+                    paymentActions
                 }
             } footer: {
-                Text("Record a payment after you have sent it. TripFlow updates the ledger from your record.")
+                Text(paymentHelp)
+            }
+            Section {
+                Button(recordTitle, systemImage: "checkmark.circle") { confirmRecord = true }
+            } footer: {
+                Text(incoming ? "Record after the money arrives." : "Record after completing the transfer.")
             }
         }
-        .navigationTitle("Review payment")
+        .navigationTitle(incoming ? "Review repayment" : "Review and pay")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
-            }
+            ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
         }
-        .confirmationDialog("Record \(amount) paid to \(recipient)?",
-                            isPresented: $showConfirmation, titleVisibility: .visible) {
-            Button("Record payment") {
+        .confirmationDialog(recordTitle + "?", isPresented: $confirmRecord, titleVisibility: .visible) {
+            Button("Confirm record") {
                 if recordPayment() { dismiss() }
-                else { presentError("This balance changed. Close this screen and review the bill again.") }
+                else { error = "This balance changed. Review it again before recording." }
             }
         } message: {
-            Text("This records a transfer you already completed.")
+            Text(incoming ? "\(amount) received from \(counterparty)" : "\(amount) paid to \(counterparty)")
         }
-        .alert("Payment review", isPresented: $showError) {
-            Button("OK", role: .cancel) {}
+        .alert("Payment review", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") { error = nil }
         } message: {
-            Text(error)
+            Text(error ?? "")
         }
     }
 
-    private var copyableAmount: String {
-        (Decimal(due.remaining) / currency.scale)
-            .formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never)
-                .precision(.fractionLength(currency.decimals)))
-    }
-
-    private var phoneIsValid: Bool {
-        phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || canonicalPhone.range(of: #"^\+?[0-9]{7,15}$"#, options: .regularExpression) != nil
-    }
-
-    private var canonicalPhone: String {
-        phone.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "[ ().-]", with: "", options: .regularExpression)
-    }
-
-    private func openMessages() {
-        guard phoneIsValid, let url = URL(string: "sms:" + canonicalPhone) else { return }
-        openURL(url) { opened in
-            if !opened { presentError("Messages is unavailable on this device. Use an eligible iPhone or another payment method.") }
+    @ViewBuilder
+    private var paymentActions: some View {
+        switch method {
+        case .zelle:
+            copyAmount
+            if !contact.zelle.isEmpty {
+                Button(copied == "contact" ? "Contact copied" : "Copy Zelle contact",
+                       systemImage: "person.crop.circle") {
+                    copy(contact.zelle, as: "contact")
+                }
+                Text(contact.zelle).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if let directory = URL(string: "https://www.zelle.com/get-started") {
+                Link(destination: directory) {
+                    Label("Find your bank for Zelle", systemImage: "arrow.up.right")
+                }
+            }
+        case .paypal:
+            if let link = contact.paypalLink(amount: due.remaining, currency: currency) {
+                Link(destination: link) {
+                    Label("Open PayPal.Me for \(amount)", systemImage: "arrow.up.right")
+                }
+            }
+            copyAmount
+        case .appleCash:
+            copyAmount
+            Button("Open Messages for Apple Cash", systemImage: "message") {
+                guard contact.appleCashNumberIsValid,
+                      let url = URL(string: "sms:" + contact.appleCashNumber) else { return }
+                openURL(url) { opened in
+                    if !opened { error = "Messages is unavailable on this device." }
+                }
+            }
+        case .other:
+            copyAmount
         }
     }
 
-    private func presentError(_ message: String) {
-        error = message
-        showError = true
+    private var copyAmount: some View {
+        Button(copied == "amount" ? "Amount copied" : "Copy amount",
+               systemImage: copied == "amount" ? "checkmark" : "document.on.document") {
+            copy(currency.paymentAmount(due.remaining), as: "amount")
+        }
+    }
+
+    private var paymentHelp: String {
+        if incoming { return "Review the request before sharing it with \(counterparty)." }
+        switch method {
+        case .zelle:
+            return contact.zelle.isEmpty
+                ? "Confirm your friend’s enrolled contact or save it in Profile. Send from your participating bank app."
+                : "Open your participating bank’s app and choose Zelle. Verify the recipient and amount there."
+        case .paypal:
+            return contact.paypal.isEmpty
+                ? "Add your friend’s PayPal.Me username in Profile to open their payment page."
+                : "Check the recipient and currency in PayPal before sending."
+        case .appleCash:
+            return "In Messages, choose Apple Cash and confirm the payment on your iPhone."
+        case .other:
+            return "Use a payment method that supports \(currency.rawValue)."
+        }
+    }
+
+    private var request: String {
+        var message = "Hi \(counterparty), can you send me \(amount) (\(currency.rawValue)) for \(due.expense.title)?"
+        if method == .zelle && !profile.myContact.zelle.isEmpty {
+            message += "\nZelle: \(profile.myContact.zelle)"
+        }
+        if method == .paypal, let link = profile.myContact.paypalLink(amount: due.remaining, currency: currency) {
+            message += "\n" + link.absoluteString
+        }
+        if method == .appleCash && !profile.myContact.appleCashPhone.isEmpty {
+            message += "\nApple Cash: \(profile.myContact.appleCashPhone)"
+        }
+        return message
+    }
+
+    private func copy(_ text: String, as field: String) {
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: text]],
+            options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(300)]
+        )
+        copied = field
     }
 }

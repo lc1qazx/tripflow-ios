@@ -2,7 +2,9 @@
 
 A native iPhone app for tracking trip spending with friends. The idea came from a New York trip, where it was hard to sort out a shared dinner bill and see how much each person should pay.
 
-![TripFlow Track screen on iPhone 17](Screenshots/overview.png)
+![TripFlow Profile screen on iPhone 17](Screenshots/profile.png)
+
+[Split screen](Screenshots/split.png) · [Payment review](Screenshots/payment-review.png)
 
 ## Run and demo
 
@@ -10,8 +12,10 @@ Open [TripFlow.xcodeproj](TripFlow.xcodeproj) in Xcode, choose the **TripFlow** 
 
 1. **Track → New trip.** Enter a trip name and your name, then choose **Create**. Dates and budget are optional. **All trips** switches back to the New York sample.
 2. **Track → Add bill.** Enter a name, payer and total for an equal split. For a dinner, choose **By item** to add each dish, select who shared it and enter tax and tip. **Attach digital receipt** accepts an optional photo or screenshot. Tap a saved bill to view its attachment.
-3. **Split → Thai Kitchen.** Tap **Review split and pay**. Your $38.70 share comes from $24.00 for Pad Thai, $6.00 for a third of the appetizer, $2.70 tax and $6.00 tip. The equal comparison previews $43.00. **Review payment to Sam** opens a review with the amount and an Apple Cash handoff through Messages. Complete any real transfer in Messages on an eligible iPhone. Record the payment back in TripFlow after confirming it.
-4. **Track → Exchange rates.** Enter 100 EUR on the USD sample trip to see the converted amount, reference rate and date. In **Add bill**, choose EUR under Currency to use that service on a real bill. Track adds its USD value to the trip total. The original amount, rate and date are saved with the bill.
+3. **Split → You owe → Thai Kitchen.** The review shows Sam and $38.70 before you choose how to pay. Expand **Check split details** to see $24.00 for Pad Thai, $6.00 for a third of the appetizer, $2.70 tax and $6.00 tip. The full bill in Track also previews an equal $43.00 share.
+4. **Split → Owed to you → Bagel breakfast.** Sam owes you $12.00. Review the share, open the system share sheet to prepare a repayment request, and use **Record received** once the money arrives. **Profile → Payment history** shows recorded payments in both directions. The New York sample comes with mock payments in both directions.
+5. **Profile → Friends / Payment methods.** Save a friend on this device and add them to the current trip. You can save their Zelle contact or PayPal.Me username for quicker handoff. The payment review defaults to Zelle. Copy the amount and saved contact, then use Zelle through your participating bank app. **Find your bank for Zelle** opens its bank directory. PayPal.Me opens a saved recipient’s page with the amount and currency in the link. Apple Cash opens Messages when selected. TripFlow updates its ledger after you record the completed payment.
+6. **Track → Exchange rates.** Enter 100 EUR on the USD sample trip to see the converted amount, reference rate and date. In **Add bill**, choose EUR under Currency to use that service on a real bill. Track adds its USD value to the trip total. The original amount, rate and date are saved with the bill.
 
 ## Milestone 1
 
@@ -32,12 +36,16 @@ TripFlow
 │   ├── Add bill (sheet, ExpenseDraft)
 │   ├── Travelers and budget (sheet, Trip)
 │   └── Exchange rates (sheet, ExchangeQuote)
-└── Split (tab, BillDue)
-    ├── Bill detail → Payment review (navigation link, then sheet)
-    └── Trip balances (navigation link, Balance and Transfer)
+├── Split (tab, BillDue)
+│   ├── You owe / Owed to you → Payment review (sheet, BillDue)
+│   └── Trip balances (navigation link, Balance and Transfer)
+└── Profile (tab, PaymentProfile)
+    ├── Friends → Friend editor (sheet or navigation link)
+    ├── Payment methods (navigation link, PaymentContact)
+    └── Payment history (navigation link, BillPayment)
 ```
 
-The folders in `Sources` follow those flows. `Trips` owns the trip tracker and workspace, `Bills` owns entry and receipt details, `Split` owns shares and payment review, and `ExchangeRates` owns the converter. Shared data and networking live in `Models` and `Services`. [TrackView](Sources/Trips/TrackView.swift) uses `List` and `VStack`. [ExpenseRow](Sources/TripStyle.swift) is the reusable list row. The converter shows a loading placeholder during the request and a retry option on failure.
+The folders in `Sources` follow those flows. `Trips` owns the tracker and workspace, `Bills` owns bill entry and receipts, `Split` owns payment review, `Profile` owns friends and payment history, and `ExchangeRates` owns the converter. Shared data and networking live in `Models` and `Services`. The converter shows a loading placeholder during the request and a retry option on failure.
 
 [Official Milestone 2](https://appteamcarolina.notion.site/Final-Project-Milestone-2-fa3c96c1ce73820eaaa4016f32db9dc4)
 
@@ -53,6 +61,12 @@ The folders in `Sources` follow those flows. `Trips` owns the trip tracker and w
 
 [Official Final Project requirements](https://appteamcarolina.notion.site/Final-Project-Description-284c96c1ce738233b92b015f0a551bfe)
 
+### Course concepts in Profile
+
+- Meeting 3 and Reminders use `@State` for a value the view owns and `@Binding` to edit a value from a parent view. The [friend form](Sources/Profile/ProfileView.swift) owns a draft and passes a binding to the shared contact fields.
+- Project 5 (Trivvey) uses `NavigationStack` and `NavigationLink` to go from a list to one record. Profile uses that pattern for friends, settings, and history.
+- Meeting 7 covers networking and `async/await`. The existing Frankfurter service applies those concepts in the currency converter and foreign-currency bills.
+
 ## Obstacle and future work
 
 Amounts are stored as whole cents, or as whole yen for JPY. [SplitCalculator](Sources/Split/SplitCalculator.swift) divides items and allocates tax, tips and leftover cents so the shares reconcile with the total.
@@ -62,5 +76,6 @@ Digital receipts are stored on the device. You enter the amounts and the split f
 ## API and development references
 
 - [Frankfurter v2](https://frankfurter.dev/) returns a reference rate and date for a currency pair. TripFlow does the conversion locally. A card or bank may apply a different rate.
+- [Zelle](https://www.zelle.com/blog/how-do-i-access-zelle) transfers through participating banks and credit unions. [PayPal.Me](https://www.paypal.com/us/cshelp/article/paypalme-frequently-asked-questions-help432) documents sharing an amount and currency in a payment link.
 - [Apple Cash in Messages](https://support.apple.com/en-us/105013) explains how an eligible iPhone authorizes a USD transfer.
 - [SwiftUI Pro](https://github.com/twostraws/SwiftUI-Agent-Skill) by Paul Hudson is included under [.agents/skills/swiftui-pro](.agents/skills/swiftui-pro), pinned to revision f2920b63995263f57b3e198674e89a602efba6d2. Its state, navigation and accessibility guidance was applied in development.
