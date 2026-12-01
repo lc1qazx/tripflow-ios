@@ -20,13 +20,19 @@ struct SettlementView: View {
             } header: {
                 Text("Suggested payments")
             } footer: {
-                Text("Calculated from the trip ledger. Payments are made separately.")
+                Text("Net balances include recorded repayments. Open a bill in Split to review and pay it individually.")
             }
             Section("Traveler balances") {
                 ForEach(balances) { balance in
                     DisclosureGroup {
                         LabeledContent("Paid upfront", value: trip.currency.text(balance.paid))
                         LabeledContent("Share of expenses", value: trip.currency.text(balance.spent))
+                        if balance.sent > 0 {
+                            LabeledContent("Repayments sent", value: trip.currency.text(balance.sent))
+                        }
+                        if balance.received > 0 {
+                            LabeledContent("Repayments received", value: trip.currency.text(balance.received))
+                        }
                     } label: {
                         LabeledContent(trip.name(for: balance.id), value: balanceText(balance.net))
                     }

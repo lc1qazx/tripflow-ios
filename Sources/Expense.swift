@@ -44,6 +44,8 @@ struct Expense: Codable, Identifiable, Equatable {
     var tax: Int64
     var tip: Int64
     var planID: UUID?
+    var receiptFile: UUID?
+    var isSampleReceipt: Bool?
 
     var subtotal: Int64 { items.reduce(0) { $0 + $1.amount } }
     var total: Int64 { subtotal + tax + tip }

@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct ExpenseEditor: View {
     @Environment(\.dismiss) private var dismiss
@@ -10,6 +11,10 @@ struct ExpenseEditor: View {
     @State private var rateError = false
     @State private var retry = 0
     @State private var invalidBill = false
+    @State private var receiptSelection: PhotosPickerItem?
+    @State private var preparedReceipt: Data?
+    @State private var uploadingReceipt = false
+    @State private var receiptError = false
 
     init(trip: Trip, expense: Expense? = nil, save: @escaping (Expense) -> Void) {
         self.trip = trip
@@ -46,6 +51,22 @@ struct ExpenseEditor: View {
                     Picker("Link to itinerary", selection: $draft.planID) {
                         Text("None").tag(UUID?.none)
                         ForEach(trip.plans) { Text($0.title).tag(Optional($0.id)) }
+                    }
+                }
+            }
+
+            Section("Receipt photo") {
+                PhotosPicker(selection: $receiptSelection, matching: .images) {
+                    Label("Choose receipt photo", systemImage: "photo")
+                }
+                if uploadingReceipt {
+                    ProgressView("Loading photo")
+                } else if preparedReceipt != nil || draft.receiptFile != nil {
+                    Label("Receipt photo attached", systemImage: "checkmark.circle")
+                    Button("Remove photo", role: .destructive) {
+                        receiptSelection = nil
+                        preparedReceipt = nil
+                        draft.receiptFile = nil
                     }
                 }
             }
@@ -102,12 +123,22 @@ struct ExpenseEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveBill) }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save", action: saveBill).disabled(uploadingReceipt)
+            }
         }
         .alert("Check this bill", isPresented: $invalidBill) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Add a bill name, valid item amounts and travelers. For an itemized split, name each item and select its claimants. Foreign-currency bills also need an exchange rate.")
+        }
+        .alert("Couldn’t attach the receipt", isPresented: $receiptError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try choosing the photo again.")
+        }
+        .task(id: receiptSelection) {
+            await prepareReceipt(receiptSelection)
         }
         .task(id: RateRequest(currency: draft.currency, retry: retry)) {
             await loadRate(for: draft.currency)
@@ -115,12 +146,43 @@ struct ExpenseEditor: View {
     }
 
     private func saveBill() {
-        guard let record = draft.record(in: trip, quote: quote) else {
+        guard var record = draft.record(in: trip, quote: quote) else {
             invalidBill = true
             return
         }
+        if let preparedReceipt {
+            do {
+                record.receiptFile = try ReceiptStore.save(preparedReceipt)
+                record.isSampleReceipt = false
+            } catch {
+                receiptError = true
+                return
+            }
+        }
         save(record)
+        if let previousPhoto = expense?.receiptFile, previousPhoto != record.receiptFile {
+            ReceiptStore.remove(previousPhoto)
+        }
         dismiss()
+    }
+
+    private func prepareReceipt(_ selection: PhotosPickerItem?) async {
+        guard let selection else { uploadingReceipt = false; return }
+        uploadingReceipt = true
+        defer {
+            if selection == receiptSelection { uploadingReceipt = false }
+        }
+        do {
+            guard let data = try await selection.loadTransferable(type: Data.self) else {
+                throw ReceiptStore.ReceiptError.invalidImage
+            }
+            let prepared = try await Task.detached(priority: .userInitiated) { try ReceiptStore.prepareImage(data) }.value
+            guard !Task.isCancelled, selection == receiptSelection else { return }
+            preparedReceipt = prepared
+        } catch {
+            guard !Task.isCancelled, selection == receiptSelection else { return }
+            receiptError = true
+        }
     }
 
     private func loadRate(for source: Currency) async {

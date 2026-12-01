@@ -41,7 +41,7 @@ private extension Trip {
                 BillItem(name: "Curry", amount: 2400, claimedBy: [nina.id]),
                 BillItem(name: "Shared appetizer", amount: 1800, claimedBy: ids)
             ],
-            participants: ids, tax: 900, tip: 2000
+            participants: ids, tax: 900, tip: 2000, isSampleReceipt: true
         )
         let hotel = Expense(
             title: "Brooklyn hotel", date: day(-2), category: .lodging, payerID: you.id,

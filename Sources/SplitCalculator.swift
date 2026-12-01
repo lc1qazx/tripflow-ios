@@ -12,7 +12,9 @@ struct Balance: Identifiable {
     var id: UUID
     var paid: Int64 = 0
     var spent: Int64 = 0
-    var net: Int64 { paid - spent }
+    var sent: Int64 = 0
+    var received: Int64 = 0
+    var net: Int64 { paid - spent + sent - received }
 }
 
 struct Transfer: Identifiable {
@@ -20,6 +22,13 @@ struct Transfer: Identifiable {
     var to: UUID
     var amount: Int64
     var id: String { "\(from.uuidString)-\(to.uuidString)" }
+}
+
+struct ItemPortion: Identifiable {
+    let item: BillItem
+    let units: Int64
+    let claimantCount: Int
+    var id: UUID { item.id }
 }
 
 enum SplitCalculator {
@@ -38,10 +47,8 @@ enum SplitCalculator {
 
         var subtotals: [UUID: Int64] = [:]
         for item in expense.items {
-            let claimants = item.claimedBy.isEmpty ? ids : item.claimedBy
-            let portions = allocate(item.amount, by: claimants.map { _ in 1 })
-            for (id, portion) in zip(claimants, portions) {
-                subtotals[id, default: 0] += portion
+            for (id, units) in portions(of: item, participants: ids) {
+                subtotals[id, default: 0] += units
             }
         }
         let weights = ids.map { subtotals[$0, default: 0] }
@@ -50,13 +57,34 @@ enum SplitCalculator {
         return ids.indices.map { Share(id: ids[$0], items: weights[$0], tax: taxes[$0], tip: tips[$0]) }
     }
 
+    static func itemPortions(for expense: Expense, traveler: UUID) -> [ItemPortion] {
+        expense.items.compactMap { item in
+            let portions = portions(of: item, participants: expense.participants)
+            guard let share = portions.first(where: { $0.id == traveler }) else { return nil }
+            return ItemPortion(item: item, units: share.units, claimantCount: portions.count)
+        }
+    }
+
+    private static func portions(of item: BillItem, participants: [UUID]) -> [(id: UUID, units: Int64)] {
+        let claimants = item.claimedBy.isEmpty ? participants : item.claimedBy
+        return Array(zip(claimants, allocate(item.amount, by: claimants.map { _ in 1 })))
+    }
+
+    static func baseShares(for expense: Expense) -> [UUID: Int64] {
+        let shares = shares(for: expense)
+        let portions = allocate(expense.baseTotal, by: shares.map(\.total))
+        return Dictionary(uniqueKeysWithValues: zip(shares.map(\.id), portions))
+    }
+
     static func balances(for trip: Trip) -> [Balance] {
         var balances = Dictionary(uniqueKeysWithValues: trip.travelers.map { ($0.id, Balance(id: $0.id)) })
         for expense in trip.expenses {
             balances[expense.payerID]?.paid += expense.baseTotal
-            let shares = shares(for: expense)
-            let portions = allocate(expense.baseTotal, by: shares.map(\.total))
-            for (share, portion) in zip(shares, portions) { balances[share.id]?.spent += portion }
+            for (id, portion) in baseShares(for: expense) { balances[id]?.spent += portion }
+        }
+        for payment in trip.payments {
+            balances[payment.from]?.sent += payment.amount
+            balances[payment.to]?.received += payment.amount
         }
         return trip.travelers.compactMap { balances[$0.id] }
     }

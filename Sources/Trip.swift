@@ -22,6 +22,17 @@ struct Trip: Codable, Identifiable, Equatable {
     var travelers: [Traveler]
     var expenses: [Expense] = []
     var plans: [PlanItem] = []
+    var recordedPayments: [BillPayment]?
+
+    var payments: [BillPayment] { recordedPayments ?? [] }
+
+    mutating func record(_ payment: BillPayment) {
+        recordedPayments = payments + [payment]
+    }
+
+    mutating func removePayment(_ id: UUID) {
+        recordedPayments = payments.filter { $0.id != id }
+    }
 
     func name(for id: UUID) -> String {
         travelers.first { $0.id == id }?.name ?? "Traveler"

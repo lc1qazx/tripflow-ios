@@ -18,6 +18,12 @@ struct TripWorkspace: View {
                         }
                 }
             }
+            Tab("Split", systemImage: "divide.circle") {
+                NavigationStack {
+                    SplitView(trip: $trip)
+                        .toolbar { addExpense }
+                }
+            }
             Tab("Itinerary", systemImage: "calendar") {
                 NavigationStack {
                     ItineraryView(trip: $trip)

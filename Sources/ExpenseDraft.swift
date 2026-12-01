@@ -20,6 +20,8 @@ struct ExpenseDraft {
     var tax: String
     var tip: String
     var planID: UUID?
+    var receiptFile: UUID?
+    var isSampleReceipt: Bool?
 
     init(trip: Trip, expense: Expense?) {
         let allIDs = trip.travelers.map(\.id)
@@ -34,6 +36,8 @@ struct ExpenseDraft {
         tax = expense.map { $0.currency.field($0.tax) } ?? ""
         tip = expense.map { $0.currency.field($0.tip) } ?? ""
         planID = expense?.planID
+        receiptFile = expense?.receiptFile
+        isSampleReceipt = expense?.isSampleReceipt
         items = expense?.items.map {
             ItemDraft(id: $0.id, name: $0.name, amount: expense?.currency.field($0.amount) ?? "", claimants: $0.claimedBy)
         } ?? [ItemDraft(claimants: allIDs)]
@@ -66,7 +70,7 @@ struct ExpenseDraft {
             payerID: payer, currency: currency, baseCurrency: trip.currency,
             quote: currency == trip.currency ? nil : quote,
             method: method, items: billItems, participants: ids,
-            tax: taxUnits, tip: tipUnits, planID: planID
+            tax: taxUnits, tip: tipUnits, planID: planID, receiptFile: receiptFile, isSampleReceipt: isSampleReceipt
         )
     }
 }
