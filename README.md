@@ -49,18 +49,6 @@ The folders in `Sources` follow those flows. `Trips` owns the tracker and worksp
 
 [Official Milestone 2](https://appteamcarolina.notion.site/Final-Project-Milestone-2-fa3c96c1ce73820eaaa4016f32db9dc4)
 
-## Final Project checklist
-
-| Requirement | Where to find it |
-| --- | --- |
-| `ForEach` with a reusable subview | [TrackView](Sources/Trips/TrackView.swift) loops over expenses and renders an `ExpenseRow` for each one. |
-| `@State` | [ExpenseEditor](Sources/Bills/ExpenseEditor.swift) owns the draft; [TripWorkspace](Sources/Trips/TripWorkspace.swift) owns the active sheet. |
-| Two input types and a binding | The bill name is a `TextField`, and payer, currency and split method are `Picker` controls. The `$` in `$draft.title` and `$draft.currency` lets the controls write back to the draft. |
-| Service, JSON decoding and `Codable` | [ExchangeRateService](Sources/Services/ExchangeRateService.swift) decodes the JSON response into [ExchangeQuote](Sources/Models/ExchangeQuote.swift). The converter and foreign-currency bills use the result. |
-| README and a working-app capture | The simulator screenshot, features, demo steps, technical obstacle and future work are documented here. |
-
-[Official Final Project requirements](https://appteamcarolina.notion.site/Final-Project-Description-284c96c1ce738233b92b015f0a551bfe)
-
 ### Course concepts in Profile
 
 - Meeting 3 and Reminders use `@State` for a value the view owns and `@Binding` to edit a value from a parent view. The [friend form](Sources/Profile/ProfileView.swift) owns a draft and passes a binding to the shared contact fields.
