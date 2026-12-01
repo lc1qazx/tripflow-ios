@@ -20,7 +20,7 @@ struct SettlementView: View {
             } header: {
                 Text("Suggested payments")
             } footer: {
-                Text("Net balances include recorded repayments. Open a bill in Split to review and pay it individually.")
+                Text("Net balances include recorded repayments. Open any bill in Track to review its split.")
             }
             Section("Traveler balances") {
                 ForEach(balances) { balance in

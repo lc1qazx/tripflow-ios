@@ -31,10 +31,10 @@ struct ExpenseDraft {
         date = expense?.date ?? .now
         category = expense?.category ?? .food
         currency = expense?.currency ?? trip.currency
-        method = expense?.method ?? .itemized
+        method = expense?.method ?? .equal
         participants = expense?.participants ?? allIDs
-        tax = expense.map { $0.currency.field($0.tax) } ?? ""
-        tip = expense.map { $0.currency.field($0.tip) } ?? ""
+        tax = expense.map { $0.tax > 0 ? $0.currency.field($0.tax) : "" } ?? ""
+        tip = expense.map { $0.tip > 0 ? $0.currency.field($0.tip) : "" } ?? ""
         planID = expense?.planID
         receiptFile = expense?.receiptFile
         isSampleReceipt = expense?.isSampleReceipt
@@ -42,6 +42,8 @@ struct ExpenseDraft {
             ItemDraft(id: $0.id, name: $0.name, amount: expense?.currency.field($0.amount) ?? "", claimants: $0.claimedBy)
         } ?? [ItemDraft(claimants: allIDs)]
     }
+
+    var usesSingleTotal: Bool { method == .equal && items.count == 1 }
 
     func record(in trip: Trip, quote: ExchangeQuote?) -> Expense? {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)

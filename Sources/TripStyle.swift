@@ -21,6 +21,10 @@ struct ExpenseRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(expense.title).font(.headline)
                 Text("Paid by \(payer)").font(.subheadline).foregroundStyle(.secondary)
+                if expense.receiptFile != nil {
+                    Label("Receipt attached", systemImage: "paperclip")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 8)
             Text(expense.baseCurrency.text(expense.baseTotal))

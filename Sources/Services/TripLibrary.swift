@@ -51,11 +51,7 @@ private extension Trip {
         )
         return Trip(
             name: "New York", start: day(-2), end: day(2),
-            currency: .usd, budget: 90000, travelers: people, expenses: [dinner, hotel],
-            plans: [
-                PlanItem(title: "Brooklyn Bridge walk", date: day(1), estimate: 0),
-                PlanItem(title: "Broadway tickets", date: day(2), estimate: 22500)
-            ]
+            currency: .usd, budget: 90000, travelers: people, expenses: [dinner, hotel]
         )
     }
 }

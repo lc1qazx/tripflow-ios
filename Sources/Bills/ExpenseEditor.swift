@@ -26,15 +26,11 @@ struct ExpenseEditor: View {
 
     var body: some View {
         Form {
-            Section("Expense") {
-                TextField("Name", text: $draft.title)
+            Section("Bill") {
+                TextField("Bill name", text: $draft.title)
                 Picker("Paid by", selection: $draft.payer) {
                     ForEach(trip.travelers) { Text($0.name).tag($0.id) }
                 }
-                Picker("Category", selection: $draft.category) {
-                    ForEach(ExpenseCategory.allCases) { Text($0.rawValue).tag($0) }
-                }
-                DatePicker("Date", selection: $draft.date, displayedComponents: .date)
                 Picker("Currency", selection: $draft.currency) {
                     ForEach(Currency.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -47,33 +43,13 @@ struct ExpenseEditor: View {
                         ProgressView("Fetching exchange rate")
                     }
                 }
-                if !trip.plans.isEmpty {
-                    Picker("Link to itinerary", selection: $draft.planID) {
-                        Text("None").tag(UUID?.none)
-                        ForEach(trip.plans) { Text($0.title).tag(Optional($0.id)) }
-                    }
-                }
-            }
-
-            Section("Receipt photo") {
-                PhotosPicker(selection: $receiptSelection, matching: .images) {
-                    Label("Choose receipt photo", systemImage: "photo")
-                }
-                if uploadingReceipt {
-                    ProgressView("Loading photo")
-                } else if preparedReceipt != nil || draft.receiptFile != nil {
-                    Label("Receipt photo attached", systemImage: "checkmark.circle")
-                    Button("Remove photo", role: .destructive) {
-                        receiptSelection = nil
-                        preparedReceipt = nil
-                        draft.receiptFile = nil
-                    }
-                }
-            }
-
-            Section {
                 Picker("Split", selection: $draft.method) {
                     ForEach(SplitMethod.allCases) { Text($0.rawValue).tag($0) }
+                }
+                if draft.usesSingleTotal {
+                    TextField(draft.tax.isEmpty && draft.tip.isEmpty ? "Total amount" : "Subtotal",
+                              text: $draft.items[0].amount)
+                        .keyboardType(.decimalPad)
                 }
                 if draft.method == .equal {
                     NavigationLink {
@@ -82,44 +58,59 @@ struct ExpenseEditor: View {
                         LabeledContent("Split with", value: "\(draft.participants.count) travelers")
                     }
                 }
-            } footer: {
-                Text(draft.method == .itemized
-                     ? "Shared items are divided evenly among their claimants. Tax and tip follow each person’s item subtotal."
-                     : "Each selected traveler pays an equal share, with rounding to the smallest currency unit.")
             }
 
-            Section("Items") {
-                ForEach($draft.items) { $item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        TextField("Item name", text: $item.name)
-                        TextField("Amount (\(draft.currency.rawValue))", text: $item.amount)
-                            .keyboardType(.decimalPad)
-                        if draft.method == .itemized {
-                            NavigationLink {
-                                TravelerPicker(title: "Claim item", travelers: trip.travelers, selection: $item.claimants)
-                            } label: {
-                                LabeledContent("Claimed by", value: "\(item.claimants.count) travelers")
+            receiptSection
+
+            if !draft.usesSingleTotal {
+                Section("Items") {
+                    ForEach($draft.items) { $item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            TextField("Item name", text: $item.name)
+                            TextField("Amount (\(draft.currency.rawValue))", text: $item.amount)
+                                .keyboardType(.decimalPad)
+                            if draft.method == .itemized {
+                                NavigationLink {
+                                    TravelerPicker(title: "Claim item", travelers: trip.travelers, selection: $item.claimants)
+                                } label: {
+                                    LabeledContent("Claimed by", value: "\(item.claimants.count) travelers")
+                                }
                             }
                         }
                     }
-                }
-                .onDelete { draft.items.remove(atOffsets: $0) }
-                Button("Add item", systemImage: "plus") {
-                    draft.items.append(ItemDraft(claimants: trip.travelers.map(\.id)))
+                    .onDelete { draft.items.remove(atOffsets: $0) }
+                    Button("Add item", systemImage: "plus") {
+                        draft.items.append(ItemDraft(claimants: trip.travelers.map(\.id)))
+                    }
                 }
             }
-            Section("Tax and tip") {
-                TextField("Tax", text: $draft.tax).keyboardType(.decimalPad)
-                TextField("Tip", text: $draft.tip).keyboardType(.decimalPad)
-                if let record = draft.record(in: trip, quote: quote) {
+
+            if draft.method == .itemized || !draft.tax.isEmpty || !draft.tip.isEmpty {
+                Section("Tax and tip") {
+                    TextField("Tax", text: $draft.tax).keyboardType(.decimalPad)
+                    TextField("Tip", text: $draft.tip).keyboardType(.decimalPad)
+                }
+            }
+
+            if let record = draft.record(in: trip, quote: quote), !draft.usesSingleTotal || record.quote != nil {
+                Section {
                     LabeledContent("Bill total", value: draft.currency.text(record.total))
                     if record.quote != nil {
                         LabeledContent("In \(trip.currency.rawValue)", value: trip.currency.text(record.baseTotal))
                     }
                 }
             }
+
+            Section {
+                DisclosureGroup("Date and category") {
+                    DatePicker("Date", selection: $draft.date, displayedComponents: .date)
+                    Picker("Category", selection: $draft.category) {
+                        ForEach(ExpenseCategory.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                }
+            }
         }
-        .navigationTitle(expense == nil ? "Add expense" : "Edit expense")
+        .navigationTitle(expense == nil ? "Add bill" : "Edit bill")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -130,7 +121,7 @@ struct ExpenseEditor: View {
         .alert("Check this bill", isPresented: $invalidBill) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Add a bill name, valid item amounts and travelers. For an itemized split, name each item and select its claimants. Foreign-currency bills also need an exchange rate.")
+            Text("Enter a bill name, amount and travelers. For a split by item, name each item and choose who shared it.")
         }
         .alert("Couldn’t attach the receipt", isPresented: $receiptError) {
             Button("OK", role: .cancel) {}
@@ -142,6 +133,28 @@ struct ExpenseEditor: View {
         }
         .task(id: RateRequest(currency: draft.currency, retry: retry)) {
             await loadRate(for: draft.currency)
+        }
+    }
+
+    private var receiptSection: some View {
+        Section {
+            PhotosPicker(selection: $receiptSelection, matching: .images) {
+                Label("Attach digital receipt", systemImage: "paperclip")
+            }
+            if uploadingReceipt {
+                ProgressView("Loading receipt")
+            } else if preparedReceipt != nil || draft.receiptFile != nil {
+                Label("Receipt attached", systemImage: "checkmark.circle")
+                Button("Remove receipt", role: .destructive) {
+                    receiptSelection = nil
+                    preparedReceipt = nil
+                    draft.receiptFile = nil
+                }
+            }
+        } header: {
+            Text("Digital receipt")
+        } footer: {
+            Text("Optional. Choose a photo or screenshot to keep with this bill.")
         }
     }
 

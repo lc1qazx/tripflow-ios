@@ -21,6 +21,7 @@ struct Trip: Codable, Identifiable, Equatable {
     var budget: Int64
     var travelers: [Traveler]
     var expenses: [Expense] = []
+    // Kept so existing libraries retain their itinerary data.
     var plans: [PlanItem] = []
     var recordedPayments: [BillPayment]?
 
@@ -40,8 +41,4 @@ struct Trip: Codable, Identifiable, Equatable {
 
     var spent: Int64 { expenses.reduce(0) { $0 + $1.baseTotal } }
 
-    var planned: Int64 {
-        let paidPlans = Set(expenses.compactMap(\.planID))
-        return plans.filter { !paidPlans.contains($0.id) }.reduce(0) { $0 + $1.estimate }
-    }
 }

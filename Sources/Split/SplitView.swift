@@ -35,21 +35,7 @@ struct SplitView: View {
             } header: {
                 Text("Your unpaid shares")
             } footer: {
-                Text("These amounts are per bill. Trip balances show what is owed after combining all bills.")
-            }
-
-            Section("Bills") {
-                if bills.isEmpty {
-                    ContentUnavailableView("No bills yet", systemImage: "receipt",
-                                           description: Text("Use + to add a bill and choose how to split it."))
-                }
-                ForEach(bills) { expense in
-                    NavigationLink {
-                        ExpenseDetailView(trip: $trip, expenseID: expense.id)
-                    } label: {
-                        ExpenseRow(expense: expense, payer: trip.name(for: expense.payerID))
-                    }
-                }
+                Text("Each amount is for one bill. Open Trip balances to see what everyone owes across the whole trip.")
             }
             Section {
                 NavigationLink {

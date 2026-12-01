@@ -31,7 +31,7 @@ struct ExpenseDetailView: View {
                         NavigationLink {
                             BillReceiptView(expense: expense)
                         } label: {
-                            Label(expense.receiptFile != nil ? "View receipt photo" : "View sample receipt",
+                            Label(expense.receiptFile != nil ? "View digital receipt" : "View sample receipt",
                                   systemImage: "receipt")
                         }
                     }
@@ -56,7 +56,7 @@ struct ExpenseDetailView: View {
 
                 if let travelerID, let due = BillDue(trip: trip, expense: expense, travelerID: travelerID) {
                     Section("Pay this bill") {
-                        LabeledContent("Paid to", value: trip.name(for: expense.payerID))
+                        LabeledContent("Pay to", value: trip.name(for: expense.payerID))
                         if due.recorded > 0 {
                             LabeledContent("Payment recorded", value: trip.currency.text(due.recorded))
                         }

@@ -3,50 +3,30 @@ import SwiftUI
 struct TripWorkspace: View {
     @Binding var trip: Trip
     let showTrips: () -> Void
+    let newTrip: () -> Void
     @State private var sheet: Sheet?
 
     var body: some View {
         TabView {
-            Tab("Overview", systemImage: "suitcase.rolling") {
+            Tab("Track", systemImage: "wallet.bifold") {
                 NavigationStack {
-                    OverviewView(trip: trip, showRates: { sheet = .rates }, showSettings: { sheet = .settings })
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button("Trips", systemImage: "chevron.left", action: showTrips)
-                            }
-                            addExpense
-                        }
+                    TrackView(
+                        trip: $trip, showTrips: showTrips, newTrip: newTrip,
+                        addBill: { sheet = .bill }, showRates: { sheet = .rates },
+                        showTravelers: { sheet = .settings }
+                    )
                 }
             }
             Tab("Split", systemImage: "divide.circle") {
                 NavigationStack {
                     SplitView(trip: $trip)
-                        .toolbar { addExpense }
-                }
-            }
-            Tab("Itinerary", systemImage: "calendar") {
-                NavigationStack {
-                    ItineraryView(trip: $trip)
-                        .toolbar { addExpense }
-                }
-            }
-            Tab("Expenses", systemImage: "receipt") {
-                NavigationStack {
-                    LedgerView(trip: $trip)
-                        .toolbar { addExpense }
-                }
-            }
-            Tab("Insights", systemImage: "chart.bar.xaxis") {
-                NavigationStack {
-                    InsightsView(trip: trip)
-                        .toolbar { addExpense }
                 }
             }
         }
         .sheet(item: $sheet) { sheet in
             NavigationStack {
                 switch sheet {
-                case .expense:
+                case .bill:
                     ExpenseEditor(trip: trip) { trip.expenses.insert($0, at: 0) }
                 case .settings:
                     TripSettings(trip: $trip)
@@ -57,14 +37,8 @@ struct TripWorkspace: View {
         }
     }
 
-    private var addExpense: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Add expense", systemImage: "plus") { sheet = .expense }
-        }
-    }
-
     private enum Sheet: String, Identifiable {
-        case expense, settings, rates
+        case bill, settings, rates
         var id: Self { self }
     }
 }
